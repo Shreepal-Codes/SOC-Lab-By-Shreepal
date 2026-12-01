@@ -186,6 +186,7 @@ function Invoke-ProcessLifetimeCorrelation {
                 ProcessId            = $event.ProcessId
                 ProcessName          = $event.ProcessName
                 ParentProcessId      = $event.ParentProcessId
+                CommandLine          = $event.CommandLine
                 CreatedAt            = $event.TimeCreatedUtc
                 TerminatedAt         = $null
                 Lifetime             = $null

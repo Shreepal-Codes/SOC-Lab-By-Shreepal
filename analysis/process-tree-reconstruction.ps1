@@ -55,6 +55,7 @@ function Invoke-ProcessTreeReconstruction {
             NodeId = $nodeId
             ProcessId = $instance.ProcessId
             ProcessName = $instance.ProcessName
+            CommandLine = $instance.CommandLine
             ParentProcessId = $instance.ParentProcessId
             CreationRecordId = $instance.CreationRecordId
             CreatedAt = $instance.CreatedAt
