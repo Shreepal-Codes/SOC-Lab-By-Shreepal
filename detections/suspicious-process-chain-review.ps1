@@ -86,7 +86,57 @@ function Invoke-SuspiciousProcessChainReview {
             continue
         }
 
+        if ($parentId -eq $childId) {
+            [void]$inputIssues.Add([PSCustomObject]@{
+                Type = 'SelfReferencingEdge'
+                ParentNodeId = $parentId
+                ChildNodeId = $childId
+            })
+
+            continue
+        }
+
         [void]$adjacency[$parentId].Add($childId)
+    }
+
+    # Detect cycles in confirmed process relationships.
+    $visitState = @{}
+    $cycleState = @{
+        Detected = $false
+    }
+
+    $visitNode = {
+        param([string]$NodeId)
+
+        $visitState[$NodeId] = 1
+
+        foreach ($childId in @($adjacency[$NodeId])) {
+            if (-not $visitState.ContainsKey($childId)) {
+                & $visitNode $childId
+            }
+            elseif ($visitState[$childId] -eq 1) {
+                $cycleState.Detected = $true
+            }
+        }
+
+        $visitState[$NodeId] = 2
+    }
+
+    foreach ($nodeId in $nodeLookup.Keys) {
+        if (-not $visitState.ContainsKey($nodeId)) {
+            & $visitNode $nodeId
+        }
+    }
+
+    if ($cycleState.Detected) {
+        [void]$inputIssues.Add([PSCustomObject]@{
+            Type = 'CyclicConfirmedRelationships'
+        })
+
+        # Do not generate findings from a cyclic process graph.
+        foreach ($nodeId in $adjacency.Keys) {
+            $adjacency[$nodeId].Clear()
+        }
     }
 
     # Normalize process image names.

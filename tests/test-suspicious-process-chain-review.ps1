@@ -234,7 +234,69 @@ Write-TestResult 'Duplicate NodeIds are reported' (
     $result.InputIssues[0].Type -eq 'DuplicateNodeId' -and
     $result.Status -eq 'ReviewRecommended'
 )
+# Test 9: Self-referencing confirmed edges are reported.
+$nodes = @(
+    (New-TestNode '800' '8000' 'powershell.exe')
+)
 
+$edges = @(
+    (New-TestEdge '800' '800')
+)
+
+$result = Invoke-SuspiciousProcessChainReview (
+    New-TestTreeResult $nodes $edges
+)
+
+Write-TestResult 'Self-referencing confirmed edge is reported' (
+    $result.InputIssues.Count -eq 1 -and
+    $result.InputIssues[0].Type -eq 'SelfReferencingEdge' -and
+    $result.Status -eq 'ReviewRecommended'
+)
+# Test 10: Cyclic confirmed relationships are reported.
+$nodes = @(
+    (New-TestNode '900' '9000' 'powershell.exe')
+    (New-TestNode '901' '9001' 'cmd.exe')
+)
+
+$edges = @(
+    (New-TestEdge '900' '901')
+    (New-TestEdge '901' '900')
+)
+
+$result = Invoke-SuspiciousProcessChainReview (
+    New-TestTreeResult $nodes $edges
+)
+
+Write-TestResult 'Cyclic confirmed relationships are reported' (
+    $result.InputIssues.Count -eq 1 -and
+    $result.InputIssues[0].Type -eq 'CyclicConfirmedRelationships' -and
+    $result.FindingCount -eq 0 -and
+    $result.Status -eq 'ReviewRecommended'
+)
+# Test 11: A disconnected cycle suppresses findings from the entire graph.
+$nodes = @(
+    (New-TestNode '910' '9100' 'powershell.exe')
+    (New-TestNode '911' '9101' 'cmd.exe')
+    (New-TestNode '912' '9102' 'explorer.exe')
+    (New-TestNode '913' '9103' 'notepad.exe')
+)
+
+$edges = @(
+    (New-TestEdge '910' '911')
+    (New-TestEdge '912' '913')
+    (New-TestEdge '913' '912')
+)
+
+$result = Invoke-SuspiciousProcessChainReview (
+    New-TestTreeResult $nodes $edges
+)
+
+Write-TestResult 'Disconnected cycle suppresses findings' (
+    $result.InputIssues.Count -eq 1 -and
+    $result.InputIssues[0].Type -eq 'CyclicConfirmedRelationships' -and
+    $result.FindingCount -eq 0 -and
+    $result.Status -eq 'ReviewRecommended'
+)
 Write-Host "`n========================================"
 Write-Host "Suspicious Process Chain Review Results"
 Write-Host "========================================"
