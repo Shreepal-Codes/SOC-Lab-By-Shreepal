@@ -297,6 +297,27 @@ Write-TestResult 'Disconnected cycle suppresses findings' (
     $result.FindingCount -eq 0 -and
     $result.Status -eq 'ReviewRecommended'
 )
+# Test 12: Duplicate confirmed edges must not duplicate findings.
+$nodes = @(
+    (New-TestNode '920' '9200' 'cmd.exe')
+    (New-TestNode '921' '9201' 'certutil.exe')
+    (New-TestNode '922' '9202' 'powershell.exe')
+)
+
+$edges = @(
+    (New-TestEdge '920' '921')
+    (New-TestEdge '920' '921')
+    (New-TestEdge '921' '922')
+)
+
+$result = Invoke-SuspiciousProcessChainReview (
+    New-TestTreeResult $nodes $edges
+)
+
+Write-TestResult 'Duplicate confirmed edges do not duplicate findings' (
+    $result.FindingCount -eq 1 -and
+    $result.Findings[0].PatternId -eq 'CHAIN-003'
+)
 Write-Host "`n========================================"
 Write-Host "Suspicious Process Chain Review Results"
 Write-Host "========================================"

@@ -96,7 +96,9 @@ function Invoke-SuspiciousProcessChainReview {
             continue
         }
 
-        [void]$adjacency[$parentId].Add($childId)
+        if ($childId -notin $adjacency[$parentId]) {
+            [void]$adjacency[$parentId].Add($childId)
+        }
     }
 
     # Detect cycles in confirmed process relationships.
