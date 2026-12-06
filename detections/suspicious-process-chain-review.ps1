@@ -154,7 +154,7 @@ function Invoke-SuspiciousProcessChainReview {
         return [System.IO.Path]::GetFileName($name).ToLowerInvariant()
     }
 
-    # Create a consistent finding with retained process evidence.
+    # Create a consistent finding with retained process and relationship evidence.
     $addFinding = {
         param(
             [string]$PatternId,
@@ -216,6 +216,42 @@ function Invoke-SuspiciousProcessChainReview {
             }
         )
 
+        # Retain the exact confirmed relationships behind this finding.
+        $relationshipEvidence = New-Object System.Collections.ArrayList
+
+        for ($i = 0; $i -lt ($NodeIds.Count - 1); $i++) {
+            $parentId = [string]$NodeIds[$i]
+            $childId = [string]$NodeIds[$i + 1]
+
+            $matchedEdge = $null
+
+            foreach ($edge in $edges) {
+                if (
+                    [string]$edge.ParentNodeId -eq $parentId -and
+                    [string]$edge.ChildNodeId -eq $childId -and
+                    $edge.RelationshipStatus -eq 'Confirmed'
+                ) {
+                    $matchedEdge = $edge
+                    break
+                }
+            }
+
+            if ($null -ne $matchedEdge) {
+                $parentNode = $nodeLookup[$parentId]
+                $childNode = $nodeLookup[$childId]
+
+                [void]$relationshipEvidence.Add([PSCustomObject]@{
+                    ParentNodeId = $parentId
+                    ParentProcessName = $parentNode.ProcessName
+                    ParentProcessId = $parentNode.ProcessId
+                    ChildNodeId = $childId
+                    ChildProcessName = $childNode.ProcessName
+                    ChildProcessId = $childNode.ProcessId
+                    RelationshipStatus = $matchedEdge.RelationshipStatus
+                })
+            }
+        }
+
         [void]$findings.Add([PSCustomObject]@{
             PatternId = $PatternId
             PatternName = $PatternName
@@ -226,8 +262,10 @@ function Invoke-SuspiciousProcessChainReview {
             CommandLines = @($commandLines)
             CommandLineStatuses = @($commandLineStatuses)
             ProcessEvidence = @($processEvidence)
+            RelationshipEvidence = @($relationshipEvidence.ToArray())
         })
     }
+
 
     # Pattern 1: Office -> PowerShell -> cmd.
     $officeProcesses = @(

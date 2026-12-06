@@ -318,6 +318,42 @@ Write-TestResult 'Duplicate confirmed edges do not duplicate findings' (
     $result.FindingCount -eq 1 -and
     $result.Findings[0].PatternId -eq 'CHAIN-003'
 )
+# Test 13: Findings retain exact confirmed relationship evidence.
+$nodes = @(
+    (New-TestNode '930' '9300' 'WINWORD.EXE')
+    (New-TestNode '931' '9301' 'powershell.exe')
+    (New-TestNode '932' '9302' 'cmd.exe')
+)
+
+$edges = @(
+    (New-TestEdge '930' '931')
+    (New-TestEdge '931' '932')
+)
+
+$result = Invoke-SuspiciousProcessChainReview (
+    New-TestTreeResult $nodes $edges
+)
+
+$relationshipEvidence = $result.Findings[0].RelationshipEvidence
+
+Write-TestResult 'Finding retains both confirmed relationships in chain order' (
+    $result.FindingCount -eq 1 -and
+    $null -ne $relationshipEvidence -and
+    $relationshipEvidence.Count -eq 2 -and
+    $relationshipEvidence[0].ParentNodeId -eq '930' -and
+    $relationshipEvidence[0].ChildNodeId -eq '931' -and
+    $relationshipEvidence[1].ParentNodeId -eq '931' -and
+    $relationshipEvidence[1].ChildNodeId -eq '932'
+)
+
+Write-TestResult 'Relationship evidence retains process identities' (
+    $relationshipEvidence.Count -eq 2 -and
+    $relationshipEvidence[0].ParentProcessName -eq 'WINWORD.EXE' -and
+    $relationshipEvidence[0].ParentProcessId -eq [uint64]9300 -and
+    $relationshipEvidence[0].ChildProcessName -eq 'powershell.exe' -and
+    $relationshipEvidence[0].ChildProcessId -eq [uint64]9301 -and
+    $relationshipEvidence[0].RelationshipStatus -eq 'Confirmed'
+)
 Write-Host "`n========================================"
 Write-Host "Suspicious Process Chain Review Results"
 Write-Host "========================================"
